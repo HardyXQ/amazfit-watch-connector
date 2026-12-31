@@ -33,6 +33,7 @@ input[type=checkbox]{width:26px;height:26px;margin:0 9px}
 {
 const $ = id => document.getElementById(id);
 const huami = n => `0000${n}-0000-3512-2118-0009af100700`;
+const std = n => `0000${n}-0000-1000-8000-00805f9b34fb`;
 const AUTH = huami('0009'), CONFIG = huami('0003'), BATTERY = huami('0006');
 const ALARMS = 5, DAYS = [['Один раз', 128], ['Каждый день', 127], ['По будням', 31], ['По выходным', 96]];
 let device, config, step = '';
@@ -99,16 +100,16 @@ async function connect() {
   try {
     say('Выберите в списке Amazfit Bip.');
     step = 'выбор часов';
-    device = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: [0xfee0, 0xfee1, 0x1811]});
+    device = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: [std('fee0'), std('fee1'), std('1811')]});
     device.addEventListener('gattserverdisconnected', () => { config = null; $('save').disabled = true; });
     say('Подключаюсь…');
     step = 'соединение';
     const gatt = await device.gatt.connect();
     step = 'поиск службы входа';
-    await authenticate(await (await gatt.getPrimaryService(0xfee1)).getCharacteristic(AUTH));
+    await authenticate(await (await gatt.getPrimaryService(std('fee1'))).getCharacteristic(AUTH));
     step = 'установка времени';
-    const main = await gatt.getPrimaryService(0xfee0);
-    await write(await main.getCharacteristic(0x2a2b), timeBytes(new Date()));
+    const main = await gatt.getPrimaryService(std('fee0'));
+    await write(await main.getCharacteristic(std('2a2b')), timeBytes(new Date()));
     step = 'чтение заряда';
     config = await main.getCharacteristic(CONFIG);
     $('save').disabled = false;
@@ -116,7 +117,7 @@ async function connect() {
     say(`Время установлено, заряд ${level}%.\nЕсли айфон спросит о создании пары и показе уведомлений, разрешите.`);
     step = 'включение уведомлений';
     /* firmware 1.1.5.36: 7F = apps allowed to notify (all), 80 81 = incoming calls */
-    const control = await (await gatt.getPrimaryService(0x1811)).getCharacteristic(0x2a44);
+    const control = await (await gatt.getPrimaryService(std('1811'))).getCharacteristic(std('2a44'));
     await write(control, [0x7f, 255, 255, 255, 255, 255, 255, 255, 255]);
     await wait(300);
     await write(control, [0x80, 0x81, 0]);
