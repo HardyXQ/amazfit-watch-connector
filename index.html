@@ -99,7 +99,7 @@ async function connect() {
   try {
     say('Выберите в списке Amazfit Bip.');
     step = 'выбор часов';
-    device = await navigator.bluetooth.requestDevice({filters: [{namePrefix: 'Amazfit Bip'}], optionalServices: [0xfee0, 0xfee1, 0x1811]});
+    device = await navigator.bluetooth.requestDevice({acceptAllDevices: true, optionalServices: [0xfee0, 0xfee1, 0x1811]});
     device.addEventListener('gattserverdisconnected', () => { config = null; $('save').disabled = true; });
     say('Подключаюсь…');
     step = 'соединение';
