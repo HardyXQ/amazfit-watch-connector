@@ -39,6 +39,9 @@ const ALARMS = 5, DAYS = [['Один раз', 128], ['Каждый день', 12
 let device, config, step = '';
 
 const say = (text, kind = '') => { $('status').textContent = text; $('status').className = kind; };
+/* the watch's login and config characteristics only take writes without response */
+const send = (c, bytes) => c.writeValueWithoutResponse
+  ? c.writeValueWithoutResponse(new Uint8Array(bytes)) : c.writeValue(new Uint8Array(bytes));
 const wait = ms => new Promise(r => setTimeout(r, ms));
 const write = (c, bytes) => c.writeValueWithResponse
   ? c.writeValueWithResponse(new Uint8Array(bytes)) : c.writeValue(new Uint8Array(bytes));
@@ -68,10 +71,10 @@ async function authenticate(c) {
     waiting.push(v => { clearTimeout(t); ok(v); });
   });
   const login = async key => {
-    await write(c, [2, 8]);
+    await send(c, [2, 8]);
     const r = await reply(10000);
     if (r[0] !== 16 || r[1] !== 2 || r[2] !== 1) return false;
-    await write(c, [3, 8, ...await encrypt(key, r.slice(3, 19))]);
+    await send(c, [3, 8, ...await encrypt(key, r.slice(3, 19))]);
     const f = await reply(10000);
     return f[0] === 16 && f[1] === 3 && f[2] === 1;
   };
@@ -81,7 +84,7 @@ async function authenticate(c) {
   key = [...crypto.getRandomValues(new Uint8Array(16))];
   keepKey(null);
   say('Посмотрите на часы и нажмите на них подтверждение.');
-  await write(c, [1, 8, ...key]);
+  await send(c, [1, 8, ...key]);
   const r = await reply(40000);
   if (r[1] !== 1 || r[2] !== 1) throw new Error('Часы отклонили связь. Подключитесь ещё раз и нажмите подтверждение на часах.');
   if (!await login(key)) throw new Error('Часы не приняли ключ. Попробуйте ещё раз.');
@@ -133,7 +136,7 @@ async function saveAlarms() {
   try {
     for (let i = 0; i < ALARMS; i++) {
       const [h, m] = ($('t' + i).value || '07:00').split(':').map(Number);
-      await write(config, [2, ($('on' + i).checked ? 0x80 : 0) | i, h, m, +$('d' + i).value]);
+      await send(config, [2, ($('on' + i).checked ? 0x80 : 0) | i, h, m, +$('d' + i).value]);
     }
     say('Будильники записаны.', 'good');
   } catch (e) { say('Будильники не записаны: ' + e.message, 'bad'); }
